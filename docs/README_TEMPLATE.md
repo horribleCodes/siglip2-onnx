@@ -18,6 +18,12 @@ Inference uses ONNX Runtime on CPU.
 **Inputs:** `pixel_values`, `input_ids`  
 **Output:** `logits_per_image` (plus auxiliary embeds/logits from the fused graph)
 
+Format candidate labels with the bundle prompt template before tokenization:
+
+```text
+This is a photo of {label}.
+```
+
 ## Files
 
 | File | Purpose |
@@ -26,3 +32,4 @@ Inference uses ONNX Runtime on CPU.
 | `config.json` | Model config |
 | `preprocessor_config.json` | Image preprocessor |
 | `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json` | Text tokenizer |
+| `prompt_template.jinja` | Zero-shot label prompt template |

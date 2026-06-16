@@ -18,15 +18,18 @@ Example::
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 DEFAULT_MODEL = "google/siglip2-base-patch16-224"
 DEFAULT_TASK = "zero-shot-image-classification"
 DEFAULT_OPSET = 18
+DEFAULT_PROMPT_TEMPLATE = "This is a photo of {label}."
+PROMPT_TEMPLATE_FILE = "prompt_template.jinja"
 
 EXPECTED_INPUTS = ("pixel_values", "input_ids")
 EXPECTED_OUTPUTS = ("logits_per_image",)
-README_TEMPLATE = "docs/README_TEMPLATE.md"
+README_TEMPLATE = Path("docs") / "README_TEMPLATE.md"
 
 
 def export_onnx_model(
@@ -59,20 +62,54 @@ def export_onnx_model(
                 f"Expected model.onnx under {output_dir}, found: {onnx_files}"
             )
 
+    configure_prompt_template(output_dir)
     return model_path
+
+
+def format_prompt(label: str, template: str = DEFAULT_PROMPT_TEMPLATE) -> str:
+    """Format a candidate label with the bundle's zero-shot prompt template."""
+    return template.format(label=label)
+
+
+def configure_prompt_template(output_dir: Path) -> None:
+    """Replace inherited Gemma chat templates with a SigLIP2 zero-shot prompt template."""
+    output_dir = output_dir.resolve()
+    tokenizer_config_path = output_dir / "tokenizer_config.json"
+    if not tokenizer_config_path.is_file():
+        return
+
+    chat_template_path = output_dir / "chat_template.jinja"
+    if chat_template_path.is_file():
+        chat_template_path.unlink()
+
+    with tokenizer_config_path.open(encoding="utf-8") as fh:
+        tokenizer_config = json.load(fh)
+
+    tokenizer_config.pop("chat_template", None)
+    tokenizer_config["prompt_template"] = DEFAULT_PROMPT_TEMPLATE
+
+    with tokenizer_config_path.open("w", encoding="utf-8") as fh:
+        json.dump(tokenizer_config, fh, indent=2)
+        fh.write("\n")
+
+    (output_dir / PROMPT_TEMPLATE_FILE).write_text(
+        "This is a photo of {{ label }}.\n",
+        encoding="utf-8",
+    )
 
 
 def copy_readme(
     output_dir: Path,
-    model_name: str = DEFAULT_MODEL,
-    task: str = DEFAULT_TASK,
-):
+    *,
+    model_name: str,
+    task: str,
+) -> None:
     template_path = Path(__file__).resolve().parents[1] / README_TEMPLATE
     output_readme_path = output_dir / "README.md"
-    readme_content = template_path.read_text()
+    readme_content = template_path.read_text(encoding="utf-8")
     readme_content = readme_content.replace("{{ model_name }}", model_name)
     readme_content = readme_content.replace("{{ task }}", task)
-    output_readme_path.write_text(readme_content)
+    output_readme_path.write_text(readme_content, encoding="utf-8")
 
 
 def main() -> int:
@@ -107,7 +144,7 @@ def main() -> int:
         task=args.task,
         opset=args.opset,
     )
-    copy_readme(args.output)
+    copy_readme(args.output, model_name=args.model, task=args.task)
     print(f"Exported ONNX model: {model_path}")
     return 0
 

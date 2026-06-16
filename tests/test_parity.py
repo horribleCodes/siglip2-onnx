@@ -68,6 +68,12 @@ def _preprocess_image(image: Image.Image, config: dict) -> np.ndarray:
     return np.expand_dims(pixels, axis=0)
 
 
+def _load_tokenizer_config(model_dir: Path) -> dict:
+    config_path = model_dir / "tokenizer_config.json"
+    with config_path.open(encoding="utf-8") as fh:
+        return json.load(fh)
+
+
 def _encode_prompts(tokenizer: Tokenizer, prompts: list[str], max_length: int) -> np.ndarray:
     encoded = tokenizer.encode_batch(prompts)
     batch = np.zeros((len(prompts), max_length), dtype=np.int64)
@@ -77,13 +83,16 @@ def _encode_prompts(tokenizer: Tokenizer, prompts: list[str], max_length: int) -
     return batch
 
 
-def _score_with_onnx(model_dir: Path, image_path: Path, prompts: list[str]) -> dict[str, float]:
+def _score_with_onnx(model_dir: Path, image_path: Path, labels: list[str]) -> dict[str, float]:
     session = ort.InferenceSession(
         str(model_dir / "model.onnx"),
         providers=["CPUExecutionProvider"],
     )
     tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
     preprocessor = _load_preprocessor_config(model_dir)
+    tokenizer_config = _load_tokenizer_config(model_dir)
+    prompt_template = tokenizer_config["prompt_template"]
+    prompts = [prompt_template.format(label=label) for label in labels]
 
     pixel_values = _preprocess_image(_load_rgb_image(image_path), preprocessor)
     input_ids = _encode_prompts(tokenizer, prompts, DEFAULT_MAX_LENGTH)
@@ -93,8 +102,8 @@ def _score_with_onnx(model_dir: Path, image_path: Path, prompts: list[str]) -> d
     logits = outputs[output_meta["logits_per_image"]]
 
     return {
-        prompt: _sigmoid(float(logits[0, index]))
-        for index, prompt in enumerate(prompts)
+        label: _sigmoid(float(logits[0, index]))
+        for index, label in enumerate(labels)
     }
 
 
@@ -110,7 +119,7 @@ def test_onnx_scores_match_transformers_pipeline(tmp_path: Path):
     export_module.export_onnx_model(tmp_path)
 
     fixture = FIXTURES_DIR / "sample.png"
-    prompts = ["a photo of a cat", "a photo of a dog"]
+    labels = ["cat", "dog"]
     cache_dir = tmp_path / "cache"
     cache_dir.mkdir()
 
@@ -122,10 +131,10 @@ def test_onnx_scores_match_transformers_pipeline(tmp_path: Path):
     )
     torch_results = {
         item["label"]: float(item["score"])
-        for item in torch_pipe(_load_rgb_image(fixture), candidate_labels=prompts)
+        for item in torch_pipe(_load_rgb_image(fixture), candidate_labels=labels)
     }
 
-    onnx_scores = _score_with_onnx(tmp_path, fixture, prompts)
+    onnx_scores = _score_with_onnx(tmp_path, fixture, labels)
 
-    for prompt, score in torch_results.items():
-        assert onnx_scores[prompt] == pytest.approx(score, abs=1e-3)
+    for label, score in torch_results.items():
+        assert onnx_scores[label] == pytest.approx(score, abs=1e-3)

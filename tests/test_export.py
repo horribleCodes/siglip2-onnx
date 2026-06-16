@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -30,6 +31,33 @@ def test_export_constants():
     assert "pixel_values" in module.EXPECTED_INPUTS
     assert "input_ids" in module.EXPECTED_INPUTS
     assert "logits_per_image" in module.EXPECTED_OUTPUTS
+    assert module.DEFAULT_PROMPT_TEMPLATE == "This is a photo of {label}."
+
+
+def test_format_prompt():
+    module = _load_export_module()
+    assert module.format_prompt("cat") == "This is a photo of cat."
+
+
+def test_configure_prompt_template_replaces_chat_template(tmp_path: Path):
+    module = _load_export_module()
+    tokenizer_config = {
+        "chat_template": "<start_of_turn>user\n{{ message['content'] }}",
+        "tokenizer_class": "GemmaTokenizer",
+    }
+    tokenizer_config_path = tmp_path / "tokenizer_config.json"
+    tokenizer_config_path.write_text(json.dumps(tokenizer_config), encoding="utf-8")
+    (tmp_path / "chat_template.jinja").write_text(tokenizer_config["chat_template"], encoding="utf-8")
+
+    module.configure_prompt_template(tmp_path)
+
+    updated = json.loads(tokenizer_config_path.read_text(encoding="utf-8"))
+    assert "chat_template" not in updated
+    assert updated["prompt_template"] == module.DEFAULT_PROMPT_TEMPLATE
+    assert not (tmp_path / "chat_template.jinja").exists()
+    assert (tmp_path / module.PROMPT_TEMPLATE_FILE).read_text(encoding="utf-8") == (
+        "This is a photo of {{ label }}.\n"
+    )
 
 
 @pytest.mark.integration

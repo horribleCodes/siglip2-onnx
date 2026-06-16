@@ -18,6 +18,12 @@ Published on Hugging Face as [horrible/siglip2-onnx](https://huggingface.co/horr
 **Inputs:** `pixel_values`, `input_ids`  
 **Output:** `logits_per_image` (plus auxiliary embeds/logits from the fused graph)
 
+Format candidate labels with the bundle prompt template before tokenization:
+
+```text
+This is a photo of {label}.
+```
+
 ## Files
 
 | File | Purpose |
@@ -26,6 +32,7 @@ Published on Hugging Face as [horrible/siglip2-onnx](https://huggingface.co/horr
 | `config.json` | Model config |
 | `preprocessor_config.json` | Image preprocessor |
 | `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json` | Text tokenizer |
+| `prompt_template.jinja` | Zero-shot label prompt template |
 
 ## Export and republish
 
@@ -37,7 +44,7 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
 python scripts/export_onnx_model.py --output ./bundle
-huggingface-cli upload horrible/siglip2-onnx ./bundle .
+hf upload horrible/siglip2-onnx ./bundle .
 ```
 
 ## Development

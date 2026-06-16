@@ -26,6 +26,7 @@ DEFAULT_OPSET = 18
 
 EXPECTED_INPUTS = ("pixel_values", "input_ids")
 EXPECTED_OUTPUTS = ("logits_per_image",)
+README_TEMPLATE = "docs/README_TEMPLATE.md"
 
 
 def export_onnx_model(
@@ -61,6 +62,19 @@ def export_onnx_model(
     return model_path
 
 
+def copy_readme(
+    output_dir: Path,
+    model_name: str = DEFAULT_MODEL,
+    task: str = DEFAULT_TASK,
+):
+    template_path = Path(__file__).resolve().parents[1] / README_TEMPLATE
+    output_readme_path = output_dir / "README.md"
+    readme_content = template_path.read_text()
+    readme_content = readme_content.replace("{{ model_name }}", model_name)
+    readme_content = readme_content.replace("{{ task }}", task)
+    output_readme_path.write_text(readme_content)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -93,6 +107,7 @@ def main() -> int:
         task=args.task,
         opset=args.opset,
     )
+    copy_readme(args.output)
     print(f"Exported ONNX model: {model_path}")
     return 0
 

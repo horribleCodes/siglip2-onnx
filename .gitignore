@@ -1,0 +1,30 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Temporary files
+.tmp/
+
+# Virtual environments
+.venv/
+venv/
+
+# Model cache and export output
+.cache/
+bundle/
+dist/
+output/
+*.onnx
+
+# Pytest
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

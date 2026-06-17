@@ -8,7 +8,7 @@ and preprocessor files needed at runtime.
 Republish flow:
 
 1. ``python scripts/export_onnx_model.py --output ./bundle``
-2. Upload the bundle to ``horrible/siglip2-onnx`` on Hugging Face.
+2. Upload the bundle to ``horrible/siglip2-base-patch16-224`` on Hugging Face.
 
 Example::
 

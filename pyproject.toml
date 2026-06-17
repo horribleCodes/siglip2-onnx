@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "siglip2-onnx"
+name = "siglip2-base-patch16-224"
 version = "0.1.0"
 description = "Export and validate SigLIP2 zero-shot image classification ONNX bundle"
 readme = "README.md"
